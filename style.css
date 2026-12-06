@@ -33,7 +33,6 @@ p { line-height: 1.5; }
 .button { min-height: 44px; border: 1px solid #bbbbbb; border-radius: 8px; background: #f0f0f0; color: var(--ink); padding: 8px 14px; font-weight: 600; }
 .button.primary { border-color: #333333; background: #333333; color: white; }
 .button:hover, .card:hover { filter: brightness(.96); }
-.quick { margin-bottom: 24px; }
 .search { display: flex; gap: 6px; }
 input, textarea { color: var(--ink); width: 100%; min-width: 0; background: white; border: 1px solid #b5b5b5; border-radius: 8px; padding: 10px 12px; }
 textarea { min-height: 92px; resize: vertical; }
@@ -58,6 +57,20 @@ dialog { color: var(--ink); width: min(550px, calc(100% - 28px)); max-height: ca
 dialog::backdrop { background: #25252566; }
 .dialog-actions { justify-content: flex-end; }
 .dialog-label { display: grid; gap: 6px; font-weight: 650; }
+.dialog-label select { width: 100%; min-height: 44px; padding: 8px 12px; font: inherit; color: var(--ink); background: white; border: 1px solid #b5b5b5; border-radius: 8px; }
+.calendar-heading { align-items: center; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.calendar-grid > * { display: grid; place-items: center; min-height: 32px; font-size: .875rem; }
+.calendar-grid > strong { color: var(--muted); }
+.calendar-day { padding: 0; border: 0; border-radius: 4px; color: inherit; background: transparent; }
+.calendar-day[aria-pressed="true"] { background: #e3e3e3; }
+.calendar-booked { position: relative; font-weight: 700; }
+.calendar-booked::after { content: ""; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 5px; height: 5px; border-radius: 50%; background: var(--ink); }
+.appointment-list { display: grid; gap: 8px; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--border); list-style: none; }
+.recent-notes { margin: 0; padding: 0; list-style: none; }
+.recent-notes li { padding: 8px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.appointment-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+.appointment-edit:disabled { width: 32px; height: 32px; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: transparent; color: var(--muted); cursor: default; }
 @media (max-width: 760px) {
   .top { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
   .top nav { grid-column: 1 / -1; grid-row: 2; }

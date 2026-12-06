@@ -14,8 +14,21 @@ const clients = [
   ] },
 ];
 const sampleNote = "Occasional late nights are okay. Maya wants to protect time for drawing.";
+const recentNotes = clients.flatMap(client => client.history.flatMap(reading =>
+  reading.notes.map(text => ({ client, text }))
+));
 const app = document.querySelector("#app");
-const state = { mode: app.dataset.mode, view: "Home", client: 0, phase: 0, category: "All", article: 0, guideSearch: "", clientSearch: "", active: null, feedback: "" };
+const appointments = [
+  { client: 0, date: "2026-12-09", time: "14:00" },
+  { client: 1, date: "2026-12-11", time: "10:00" },
+  { client: 0, date: "2026-12-14", time: "13:30" },
+  { client: 1, date: "2026-12-15", time: "11:00" },
+  { client: 0, date: "2026-12-17", time: "15:00" },
+  { client: 1, date: "2026-12-21", time: "09:30" },
+];
+let calendarMonth = "2026-12";
+let selectedDate = "";
+const state = { mode: app.dataset.mode, view: "Home", client: 0, phase: 0, category: "All", article: 0, guideSearch: "", clientSearch: "", clientSortAscending: true, active: null, feedback: "" };
 const dialog = document.querySelector("#dialog");
 const escape = value => String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 const button = (label, action, value = "", primary = false) => `<button class="button ${primary ? "primary" : ""}" type="button" data-action="${action}" data-value="${escape(value)}">${escape(label)}</button>`;
@@ -30,11 +43,79 @@ const guidanceText = index => `<div class="article"><p class="label">${categorie
 const modalActions = (label, action = "") => `<div class="actions dialog-actions">${button("Cancel", "close")}<button class="button primary"${action ? ` data-action="${action}" type="button"` : ""}>${escape(label)}</button></div>`;
 
 function home() {
-  return `<h1>Home</h1>${state.mode === "tablet" ? `<div class="actions quick">${button("Start a reading", "choose", "", true)}${button("Find guidance", "navigate", "Guidance")}</div>` : ""}
+  if (state.mode === "tablet") return tabletHome();
+  return `<h1>Home</h1>
   <div class="columns home"><section class="panel stack"><h2>Find guidance</h2>${search("Search guidance", "guide-search")}
   <div class="tabs">${categories.map((name, index) => tab(name, "home-guide", index, index === 0)).join("")}</div><hr>
   <h3>${guides[0].title}</h3>${lines([97, 71])}<div>${button("Read full guidance", "home-guide", 0)}</div></section>
-  <section class="panel spread"><h2>Recent clients</h2><div class="stack compact">${clients.slice(0, 3).map((client, index) => card(client.name, lastDate(client), "client", index)).join("")}</div>${button("View all clients", "navigate", "Clients")}</section></div>`;
+  ${appointmentCalendar()}</div>`;
+}
+
+function tabletHome() {
+  return `<h1>Home</h1>
+  <div class="columns home">
+    <section class="panel stack">
+      <div>${button("Add note", "add-client-note", "", true)}</div>
+      <h2>Recent notes</h2>
+      <ul class="recent-notes stack compact">${recentNotes.slice(0, 3).map(({ client, text }) =>
+        `<li><strong>${escape(client.name)}</strong><p>${escape(text)}</p></li>`
+      ).join("")}</ul>
+    </section>
+    <section class="panel spread"><h2>Recent clients</h2><div class="stack compact">${clients.slice(0, 3).map((client, index) => card(client.name, lastDate(client), "client", index)).join("")}</div>${button("View all clients", "navigate", "Clients")}</section>
+  </div>`;
+}
+
+function addClientNote(selectedClient = 0) {
+  showDialog("Add note", `<form class="stack" data-form="client-note">
+    <label class="dialog-label">Client<select name="client" required>
+      ${clients.map((client, index) => `<option value="${index}"${index === selectedClient ? " selected" : ""}>${escape(client.name)}</option>`).join("")}
+    </select></label>
+    <label class="dialog-label">Note<textarea name="note" required></textarea></label>
+    ${modalActions("Save note")}
+  </form>`);
+}
+
+function appointmentCalendar() {
+  const first = new Date(calendarMonth + "-01T00:00:00");
+  const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const monthLabel = first.toLocaleDateString("en-CA", { month: "long", year: "numeric" });
+  const entries = appointments.filter(item => item.date.startsWith(calendarMonth + "-"));
+  const selectedAppointments = entries.filter(item => item.date === selectedDate);
+  const weekdays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+  const dates = Array.from({ length: lastDay }, (_, index) => {
+    const day = index + 1;
+    const date = calendarMonth + "-" + String(day).padStart(2, "0");
+    const booked = entries.some(item => item.date === date);
+    return `<button type="button" class="calendar-day${booked ? " calendar-booked" : ""}" data-action="calendar-day" data-value="${date}" aria-pressed="${date === selectedDate}" aria-label="${monthLabel}, day ${day}${booked ? ", appointment scheduled" : ""}">${day}</button>`;
+  }).join("");
+  return `<section class="panel stack"><h2>Client appointments</h2>
+    <div class="title-row calendar-heading">
+      <button class="button" type="button" data-action="calendar-month" data-value="-1" aria-label="Previous month">‹</button>
+      <h3>${monthLabel}</h3>
+      <button class="button" type="button" data-action="calendar-month" data-value="1" aria-label="Next month">›</button>
+    </div>
+    <div class="calendar-grid" aria-label="${monthLabel}">
+      ${weekdays.map(day => `<strong>${day}</strong>`).join("")}
+      ${'<span aria-hidden="true"></span>'.repeat(first.getDay())}${dates}
+    </div>
+    ${selectedAppointments.length ? `<ul class="appointment-list" aria-label="Appointments for selected day">${selectedAppointments.map(({ client, time }) => `<li>
+      <strong>${escape(clients[client].name)}</strong>
+      <time class="muted" datetime="${escape(time)}">${escape(time)}</time>
+      <button class="appointment-edit" type="button" aria-label="Edit appointment" disabled>✎</button>
+    </li>`).join("")}</ul>` : ""}
+    <div>${button("Create Appointment", "create-appointment", "", true)}</div>
+  </section>`;
+}
+
+function createAppointment() {
+  showDialog("Create Appointment", `<form class="stack" data-form="appointment">
+    <label class="dialog-label">Client<select name="appointment-client" required>
+      ${clients.map((client, index) => `<option value="${index}">${escape(client.name)}</option>`).join("")}
+    </select></label>
+    <label class="dialog-label">Date<input type="date" name="appointment-date" required></label>
+    <label class="dialog-label">Time<input type="time" name="appointment-time" required></label>
+    ${modalActions("Create Appointment")}
+  </form>`);
 }
 
 function matchingGuides() {
@@ -58,10 +139,16 @@ function library() {
 function clientList() {
   const current = clients[state.client];
   const matching = clients.map((client, index) => ({ client, index })).filter(({ client }) => client.name.toLowerCase().includes(state.clientSearch.toLowerCase()));
+  const showSort = state.mode === "website";
+  if (showSort) {
+    const direction = state.clientSortAscending ? 1 : -1;
+    matching.sort((a, b) => direction * a.client.name.localeCompare(b.client.name, "en-CA", { sensitivity: "base" }));
+  }
   return `<div class="heading"><h1>Clients</h1>${button("Add client", "add-client")}</div><div class="columns">
   <section class="panel stack">${search("Search clients", "client-search", state.clientSearch)}
+  ${showSort ? `<div>${button(state.clientSortAscending ? "Sort A–Z" : "Sort Z–A", "sort-clients")}</div>` : ""}
   ${matching.map(({ client, index }) => card(client.name, lastDate(client), "client", index, index === state.client)).join("") || "<p>No clients found.</p>"}</section>
-  <section class="panel stack"><div class="title-row"><h2>${escape(current.name)}</h2>${button("Start a reading", "start", state.client, true)}</div>
+  <section class="panel stack"><div class="title-row"><h2>${escape(current.name)}</h2>${state.mode === "tablet" ? button("Add note", "add-client-note", state.client, true) : button("Start a reading", "start", state.client, true)}</div>
   <p class="status" role="status">${escape(state.feedback)}</p><div class="callout"><span class="label">Latest follow-up</span><p>${escape(lastFollow(current))}</p></div>
   <h3>Past readings</h3>${current.history.map((item, index) => card(item.title, item.date, "history", index)).join("") || "<p class='muted'>No past readings yet.</p>"}</section></div>`;
 }
@@ -83,7 +170,7 @@ function render() {
   const views = { Home: home, Guidance: library, Clients: clientList, Workspace: workspace };
   app.innerHTML = `<header class="top"><span class="brand">Reading Guide</span><nav aria-label="Main navigation">
     ${["Home", "Guidance", "Clients"].map(label => `<button type="button" class="tab" data-action="navigate" data-value="${label}"${state.view === label ? ' aria-current="page"' : ""}>${label}</button>`).join("")}</nav>
-    ${state.active ? button("Return to reading", "navigate", "Workspace", true) : button("Start a reading", "choose", "", true)}</header><main>${views[state.view]()}</main>`;
+    ${state.active ? button("Return to reading", "navigate", "Workspace", true) : state.mode === "website" ? button("Start a reading", "choose", "", true) : ""}</header><main>${views[state.view]()}</main>`;
 }
 
 function showDialog(title, contents) {
@@ -135,6 +222,21 @@ document.addEventListener("click", event => {
   switch (action) {
     case "navigate": state.view = value; state.feedback = ""; render(); break;
     case "choose": chooseClient(); break;
+    case "create-appointment": createAppointment(); break;
+    case "calendar-day":
+      selectedDate = value;
+      render();
+      app.querySelector(`[data-action="calendar-day"][data-value="${value}"]`)?.focus();
+      break;
+    case "calendar-month": {
+      const month = new Date(calendarMonth + "-01T00:00:00");
+      month.setMonth(month.getMonth() + Number(value));
+      calendarMonth = month.getFullYear() + "-" + String(month.getMonth() + 1).padStart(2, "0");
+      selectedDate = "";
+      render();
+      app.querySelector(`[data-action="calendar-month"][data-value="${value}"]`)?.focus();
+      break;
+    }
     case "start":
       if (state.active) { state.view = "Workspace"; }
       else {
@@ -144,6 +246,11 @@ document.addEventListener("click", event => {
       }
       dialog.close(); render(); break;
     case "client": state.client = Number(value); state.view = "Clients"; state.feedback = ""; render(); break;
+    case "sort-clients":
+      state.clientSortAscending = !state.clientSortAscending;
+      render();
+      app.querySelector('[data-action="sort-clients"]')?.focus();
+      break;
     case "home-guide": state.view = "Guidance"; state.guideSearch = ""; state.category = categories[Number(value)]; state.article = Number(value); render(); break;
     case "category": state.category = value; render(); break;
     case "article": state.article = Number(value); render(); break;
@@ -151,6 +258,7 @@ document.addEventListener("click", event => {
     case "full": showDialog("Full guidance", `${guidanceText(state.phase)}<div class="actions dialog-actions">${button("Back to reading", "close")}</div>`); break;
     case "close": dialog.close(); break;
     case "add-note": editNote(); break;
+    case "add-client-note": addClientNote(Number(value)); break;
     case "edit-note": editNote(Number(value)); break;
     case "sample": dialog.querySelector("[name=note]").value = sampleNote; break;
     case "finish": finish(); break;
@@ -179,6 +287,27 @@ document.addEventListener("submit", event => {
     case "guide-search": state.guideSearch = value("query"); state.category = "All"; state.view = "Guidance"; break;
     case "client-search": state.clientSearch = value("query"); break;
     case "choose-search": dialog.querySelector("#matches").innerHTML = pickerResults(value("query")); return;
+    case "appointment": {
+      const client = Number(value("appointment-client"));
+      const date = value("appointment-date");
+      const time = value("appointment-time");
+      if (!clients[client] || !date || !time) return;
+      appointments.push({ client, date, time });
+      appointments.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+      calendarMonth = date.slice(0, -3);
+      selectedDate = date;
+      dialog.close();
+      break;
+    }
+    case "client-note": {
+      const clientIndex = value("client");
+      const client = clients[Number(clientIndex)];
+      const text = value("note");
+      if (!clientIndex || !client || !text) return;
+      recentNotes.unshift({ client, text });
+      dialog.close();
+      break;
+    }
     case "note": {
       const text = value("note");
       if (!text) { form.elements.note.focus(); return; }
@@ -191,6 +320,7 @@ document.addEventListener("submit", event => {
       const client = clients[reading.client];
       const title = reading.client === 0 ? "Making room for drawing" : "Reading with " + client.name;
       client.history.unshift({ title, date: "Dec 4", notes: reading.notes.slice(), takeaway: value("takeaway"), follow: value("follow") });
+      if (state.mode === "tablet") recentNotes.unshift(...reading.notes.slice().reverse().map(text => ({ client, text })));
       state.client = reading.client; state.active = null; state.view = "Clients"; state.clientSearch = ""; state.feedback = "Reading saved.";
       dialog.close(); break;
     }
